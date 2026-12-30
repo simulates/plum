@@ -1,0 +1,71 @@
+{
+  "name": "plum",
+  "displayName": "Plum",
+  "version": "1.7.0",
+  "description": "Discord Rich Presence and statistics for Claude Code. Unofficial.",
+  "author": {
+    "name": "simulates",
+    "url": "https://github.com/simulates"
+  },
+  "userConfig": {
+    "show_project": {
+      "type": "boolean",
+      "title": "Show project folder name",
+      "description": "Let people on Discord see the name of the folder you are working in.",
+      "default": false
+    },
+    "show_stats": {
+      "type": "boolean",
+      "title": "Show session stats",
+      "description": "Show the model, tokens used, lines changed and number of commands.",
+      "default": true
+    },
+    "show_context": {
+      "type": "boolean",
+      "title": "Show context meter",
+      "description": "Show how full Claude's context is.",
+      "default": false
+    },
+    "show_fun": {
+      "type": "boolean",
+      "title": "Fun moments",
+      "description": "Boss fights, celebrations, moods and rare statuses.",
+      "default": true
+    },
+    "show_streak": {
+      "type": "boolean",
+      "title": "Show streak and level",
+      "description": "Based on your coding days and hours, counted on this computer.",
+      "default": true
+    },
+    "show_add_button": {
+      "type": "boolean",
+      "title": "Show the Get Plum button",
+      "description": "Lets friends get the plugin from your profile.",
+      "default": true
+    },
+    "link_label": {
+      "type": "string",
+      "title": "Your button text",
+      "description": "Optional second button, such as My GitHub. Up to 32 characters.",
+      "default": ""
+    },
+    "link_url": {
+      "type": "string",
+      "title": "Your button link",
+      "description": "An https address for your button.",
+      "default": ""
+    }
+  },
+  "homepage": "https://simulates.github.io/plum/",
+  "repository": "https://github.com/simulates/plum",
+  "license": "MIT",
+  "keywords": [
+    "discord",
+    "rich-presence",
+    "discord-rpc",
+    "status",
+    "statistics",
+    "themes"
+  ]
+}

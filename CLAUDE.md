@@ -1,0 +1,66 @@
+# Plum
+
+Discord Rich Presence and statistics for Claude Code, shipped as a Claude Code
+plugin. This folder is both the plugin and its marketplace (`plum@plum`).
+Repo: `simulates/plum`. Page: `docs/`, served at https://simulates.github.io/plum/.
+
+## How it works
+
+1. `hooks/hooks.json` runs `presence/hook.js` on Claude Code events. It writes a
+   small session note to `CLAUDE_PLUGIN_DATA` and starts the helper if needed.
+2. `presence/daemon.js` is the single background helper. It reads the notes,
+   counts totals from the transcript (`stats.js`), builds the card
+   (`compose.js` plus `presence/features/*.js`, in order) and sends it over
+   Discord's local socket (`ipc.js`).
+3. `app.json` holds the public Discord Application ID, wording, activity types,
+   picture names and button link. `art/` must match the Rich Presence assets
+   uploaded to the Discord application, by file name.
+
+Limits from Discord: about 5 updates per 20 seconds, 128 characters per text
+field, 2 buttons, activity types 0, 2, 3 and 5 only.
+
+## Rules
+
+- **Privacy comes first.** Never send or store prompts, replies, code, command
+  text, output, file names, paths, branches, error text, task titles or private
+  model names. The project folder name stays off by default.
+- No internet access and no dependencies. A test enforces the first.
+- Hooks must never fail or slow a session. Errors are swallowed on purpose.
+- No Claude, Anthropic or Discord logos or mascots, and do not put "Claude Code"
+  in the product name. Say "unofficial".
+- Label recreated Discord cards as illustrations. Never present one as real.
+- Never commit a bot token or client secret. Plum needs neither.
+- Do not claim something works on an operating system until it has been tried.
+
+## Working on it
+
+- Run `node tests/run.js` and `claude plugin validate .` before each commit.
+- Add a feature as one file in `presence/features`, listed in `compose.js`, with
+  a test.
+- When Plum is installed from this folder, edits load on `/reload-plugins` or a
+  restart. The helper keeps old code until all sessions close for about 40
+  seconds, or until the version goes up.
+- **Every release needs a higher `version` in `.claude-plugin/plugin.json`.**
+  Users only receive an update when it changes. Never lower it; to undo a
+  release, publish the old code with a higher number.
+
+## State
+
+- Works on real Discord on Windows (first seen on 1.5.0).
+- Not yet checked: model name and token fixes from 1.5.1, status pictures, the
+  Get Plum button as seen by a friend, the `claude-cli://` install link, macOS
+  and Linux.
+- Known gap: users need Node.js 18+. A small standalone program would remove
+  that and most of the memory use.
+
+## Planned: dollar estimate
+
+- Off by default. Label it as an estimate, such as "≈ $4.20 API value", because
+  most people pay a subscription and are not charged this.
+- Work it out from the transcript's token types: input, output, cache writes
+  (5 minute and 1 hour) and cache reads, each with its own price.
+- Take prices from Anthropic's official pricing page, keep them in one file with
+  the date checked, and match exact model families.
+- Unknown or non-Claude models show no amount, never a guess.
+- Do not count one reply twice. It can span several transcript lines with the
+  same message ID.

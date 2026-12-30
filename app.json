@@ -1,0 +1,121 @@
+{
+  "clientId": "1587961418240491602",
+  "addUrl": "https://simulates.github.io/plum/",
+  "addLabel": "Get Plum",
+  "hoverText": "Using Claude Code",
+  "states": {
+    "think": {
+      "type": "playing",
+      "text": "Thinking it through",
+      "image": "thinking"
+    },
+    "edit": {
+      "type": "playing",
+      "text": "Editing code",
+      "image": "editing"
+    },
+    "shell": {
+      "type": "playing",
+      "text": "Running commands",
+      "image": "commands"
+    },
+    "test": {
+      "type": "competing",
+      "text": "Running tests",
+      "image": "tests"
+    },
+    "build": {
+      "type": "playing",
+      "text": "Building",
+      "image": "commands"
+    },
+    "install": {
+      "type": "playing",
+      "text": "Installing packages",
+      "image": "commands"
+    },
+    "git": {
+      "type": "playing",
+      "text": "Using git",
+      "image": "commands"
+    },
+    "read": {
+      "type": "watching",
+      "text": "Reading files",
+      "image": "reading"
+    },
+    "search": {
+      "type": "watching",
+      "text": "Searching code",
+      "image": "reading"
+    },
+    "web": {
+      "type": "watching",
+      "text": "Browsing the web",
+      "image": "web"
+    },
+    "delegate": {
+      "type": "competing",
+      "text": "Running subagents",
+      "image": "subagents"
+    },
+    "tool": {
+      "type": "playing",
+      "text": "Using a tool",
+      "image": "commands"
+    },
+    "compact": {
+      "type": "playing",
+      "text": "Compacting context",
+      "image": "thinking"
+    },
+    "waiting": {
+      "type": "listening",
+      "text": "Waiting for input",
+      "image": "waiting"
+    },
+    "idle": {
+      "type": "listening",
+      "text": "Taking a break",
+      "image": "idle"
+    },
+    "boss": {
+      "type": "competing",
+      "text": "Fighting a stubborn bug",
+      "image": "boss"
+    },
+    "victory": {
+      "type": "competing",
+      "text": "All tests passed",
+      "image": "victory"
+    },
+    "shipped": {
+      "type": "playing",
+      "text": "Shipped a commit",
+      "image": "shipped"
+    },
+    "lines": {
+      "type": "playing",
+      "text": "Another 1,000 lines",
+      "image": "victory"
+    },
+    "focus": {
+      "type": "playing",
+      "text": "Deep work",
+      "image": "focus"
+    },
+    "needsme": {
+      "type": "listening",
+      "text": "Claude is waiting for me",
+      "image": "waiting"
+    }
+  },
+  "rare": [
+    "Negotiating with a semicolon",
+    "Asking the rubber duck nicely",
+    "Blaming the cache",
+    "Renaming a variable for the ninth time",
+    "Reading my own code in disbelief",
+    "Consulting the ancient commits"
+  ]
+}

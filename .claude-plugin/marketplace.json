@@ -1,0 +1,14 @@
+{
+  "name": "plum",
+  "description": "Discord Rich Presence and statistics for Claude Code",
+  "owner": {
+    "name": "simulates"
+  },
+  "plugins": [
+    {
+      "name": "plum",
+      "source": "./",
+      "description": "Discord Rich Presence and statistics for Claude Code"
+    }
+  ]
+}

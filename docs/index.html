@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plum: Discord Rich Presence for Claude Code</title>
+<meta name="description" content="Show your Claude Code session live on Discord. Boss fights when tests fail, celebrations when they pass.">
+<meta property="og:title" content="Plum: your bugs are now boss fights on Discord">
+<meta property="og:description" content="Discord Rich Presence and statistics for Claude Code.">
+<meta property="og:image" content="https://simulates.github.io/plum/img/banner.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/plum.png">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f0714;color:#f7f2fa;line-height:1.5;-webkit-font-smoothing:antialiased}
+main{max-width:920px;margin:auto;padding:56px 22px 70px;text-align:center}
+.logo{width:132px;border-radius:30px}
+h1{font-size:clamp(44px,9vw,84px);line-height:1.02;letter-spacing:-.045em;margin:26px 0 16px}
+h2{font-size:clamp(28px,5vw,42px);letter-spacing:-.035em;margin:84px 0 22px}
+.sub{font-size:20px;color:#cbb8d6;max-width:560px;margin:auto}
+.cta{display:inline-block;margin-top:32px;background:#f0c674;color:#24102f;font-weight:700;font-size:19px;padding:16px 34px;border-radius:99px;text-decoration:none}
+.cta:hover{background:#ffd98d}
+:focus-visible{outline:3px solid #d59bea;outline-offset:3px}
+.cmd{display:flex;gap:10px;align-items:center;max-width:640px;margin:22px auto 0;background:#1c1122;border:1px solid #3a2547;border-radius:16px;padding:9px 9px 9px 18px;text-align:left}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font-size:15px;font-family:ui-monospace,Consolas,monospace}
+button{background:#5f2f6e;color:#fff;border:0;border-radius:10px;padding:11px 18px;font:600 15px inherit;cursor:pointer}
+button:hover{background:#7d4391}
+.note{font-size:15px;color:#a996b5;margin-top:14px}
+.card{display:flex;gap:20px;align-items:center;text-align:left;max-width:560px;margin:auto;background:#1c1522;border-radius:26px;padding:22px;min-height:146px}
+.card img{width:102px;border-radius:24px}
+.card b{display:block;font-size:21px;letter-spacing:-.02em}
+.card span{display:block;color:#a996b5;font-size:16px;margin-top:4px}
+.shot{width:100%;border-radius:24px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;text-align:left}
+.two div{background:#1c1522;border-radius:24px;padding:26px}
+.two h3{margin-bottom:10px}
+.two ul{padding-left:20px;color:#cbb8d6}
+footer{margin-top:80px;color:#a996b5;font-size:15px}
+a{color:#d59bea}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="img/plum.png" alt="Plum, a smiling plum with a screen for a face">
+<h1>Your bugs are now boss fights.</h1>
+<p class="sub">Plum shows your Claude Code session live on Discord: what you are doing, the model, tokens and lines.</p>
+<a class="cta" href="claude-cli://open?q=%2Fplugin%20install%20plum%20--marketplace%20simulates%2Fplum">Add to Claude Code</a>
+<p class="note">Opens Claude Code with the install command ready. Press Enter to run it.</p>
+<div class="cmd"><code id="c">claude plugin install plum --marketplace simulates/plum</code><button id="b" type="button">Copy</button></div>
+<p class="note">Or paste this into your terminal. You need the Discord desktop app and Node.js 18 or later.</p>
+
+<h2>See it change as you work</h2>
+<div class="card"><img id="i" src="img/editing.png" alt=""><div><b id="t">Editing code · step 3 of 7</b><span id="s">Opus 5.6 · 84K tokens · +156 −23 lines</span></div></div>
+<p class="note">Illustration with sample numbers.</p>
+
+<h2>On your profile</h2>
+<img class="shot" src="img/on-discord.jpg" alt="Recreated Discord card reading Playing Plum, Editing code, with model, tokens, lines changed, a timer and a Get Plum button" loading="lazy">
+
+<h2>Private by design</h2>
+<div class="two">
+<div><h3>People can see</h3><ul><li>What Claude is doing, and for how long</li><li>Model, tokens, lines and language</li><li>Streak, level and fun moments</li></ul></div>
+<div><h3>Never shared</h3><ul><li>Prompts, replies and code</li><li>Commands, file names and errors</li><li>Accounts, keys and passwords</li></ul></div>
+</div>
+<p class="note">No server, no accounts, no tracking. This page has none either.</p>
+
+<footer><a href="https://github.com/simulates/plum">Source and settings on GitHub</a><br><br>An unofficial community plugin, not made or endorsed by Anthropic or Discord.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('b').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($('c').textContent)}catch{ok=false;getSelection().selectAllChildren($('c'))}$('b').textContent=ok?'Copied':'Press Ctrl+C';setTimeout(()=>$('b').textContent='Copy',2000)};
+const L=[['editing','Editing code · step 3 of 7','Opus 5.6 · 84K tokens · +156 −23 lines'],['tests','Running tests','Opus 5.6 · 91K tokens · +171 −30 lines'],['boss','Fighting a stubborn bug · round 4','Opus 5.6 · 98K tokens · +180 −34 lines'],['victory','Bug defeated after 5 rounds','Opus 5.6 · 104K tokens · +188 −41 lines'],['shipped','Shipped a commit','Opus 5.6 · 106K tokens · +188 −41 lines']];
+let n=0;L.forEach(x=>{new Image().src='img/'+x[0]+'.png'});
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setInterval(()=>{const x=L[n=(n+1)%L.length];$('i').src='img/'+x[0]+'.png';$('t').textContent=x[1];$('s').textContent=x[2]},2600);
+</script>
+</body>
+</html>

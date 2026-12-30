@@ -23,5 +23,4 @@ The command itself still never leaves your computer.
 ## Report a problem
 
 Please report privately through the Security tab of the GitHub repository, not
-in a public issue. The publisher needs to switch on private vulnerability
-reporting there first.
+in a public issue. Choose **Report a vulnerability** there.

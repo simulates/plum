@@ -26,6 +26,9 @@ h2{font-size:clamp(28px,5vw,42px);letter-spacing:-.035em;margin:84px 0 22px}
 button{background:#5f2f6e;color:#fff;border:0;border-radius:10px;padding:11px 18px;font:600 15px inherit;cursor:pointer}
 button:hover{background:#7d4391}
 .note{font-size:15px;color:#a996b5;margin-top:14px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;text-align:left;list-style:none;padding:0;margin-top:34px}
+.steps li{background:#1c1522;border-radius:24px;padding:22px;color:#cbb8d6}
+.steps b{display:block;color:#f7f2fa;font-size:18px;margin-bottom:6px}
 .card{display:flex;gap:20px;align-items:center;text-align:left;max-width:560px;margin:auto;background:#1c1522;border-radius:26px;padding:22px;min-height:146px}
 .card img{width:102px;border-radius:24px}
 .card b{display:block;font-size:21px;letter-spacing:-.02em}
@@ -47,7 +50,12 @@ a{color:#d59bea}
 <a class="cta" href="claude-cli://open?q=%2Fplugin%20install%20plum%20--marketplace%20simulates%2Fplum">Add to Claude Code</a>
 <p class="note">Opens Claude Code with the install command ready. Press Enter to run it.</p>
 <div class="cmd"><code id="c">claude plugin install plum --marketplace simulates/plum</code><button id="b" type="button">Copy</button></div>
-<p class="note">Or paste this into your terminal. You need the Discord desktop app and Node.js 18 or later.</p>
+<p class="note">Or paste this into your terminal.</p>
+<ol class="steps">
+<li><b>Before you start</b>You need Claude Code, <a href="https://nodejs.org">Node.js</a> 18 or later, and the Discord desktop app on the same computer.</li>
+<li><b>Install</b>Use the button or the command above, then restart Claude Code.</li>
+<li><b>Say hello</b>Open Discord and send Claude a message. Nothing showing? Run <code>/plum:presence</code>.</li>
+</ol>
 
 <h2>See it change as you work</h2>
 <div class="card"><img id="i" src="img/editing.png" alt=""><div><b id="t">Editing code · step 3 of 7</b><span id="s">Opus 5.6 · 84K tokens · +156 −23 lines</span></div></div>

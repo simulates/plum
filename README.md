@@ -5,14 +5,51 @@
 <h1 align="center">Plum</h1>
 <p align="center"><b>Your bugs are now boss fights on Discord.</b><br>Discord Rich Presence and statistics for Claude Code.</p>
 
+## Install
+
+**You need** Claude Code, [Node.js](https://nodejs.org) 18 or later, and the
+Discord desktop app on the same computer.
+
+1. Run this in your terminal:
+
+   ```bash
+   claude plugin install plum --marketplace simulates/plum
+   ```
+
+2. Restart Claude Code.
+3. Open Discord, then send Claude a message. Your status appears.
+
+There is nothing to set up. Prefer one click? Use the
+**[Add to Claude Code](https://simulates.github.io/plum/)** page.
+
+**Nothing showing?** Run `/plum:presence` in Claude Code.
+
+<details>
+<summary><b>Update, change settings or remove</b></summary>
+
+**Update automatically.** Claude Code leaves this off for community plugins. Run
+`/plugin`, open the **Marketplaces** tab, select **plum** and turn on
+auto-update. New versions load the next time you start Claude Code.
+
+**Update by hand:**
+
 ```bash
-claude plugin install plum --marketplace simulates/plum
+claude plugin marketplace update plum
+claude plugin update plum@plum
 ```
 
-Then restart Claude Code and send it a message, with the Discord desktop app
-open. There is nothing to set up. You need Node.js 18 or later.
+**Change settings:** run `/plugin configure plum@plum` in Claude Code.
 
-Prefer one click? Use the **[Add to Claude Code](https://simulates.github.io/plum/)** page.
+**Remove:**
+
+```bash
+claude plugin uninstall plum@plum
+```
+
+This also deletes everything Plum kept, including your streak. Add `--keep-data`
+to keep it. To pause Plum without removing it, disable it in `/plugin`.
+
+</details>
 
 ## On your profile
 
@@ -130,26 +167,6 @@ accepts a status from an app on the same computer.
 
 **Why did it miss my tests?** Plum recognises common test commands, such as
 `npm test` and `pytest`.
-
-## Updates
-
-Claude Code leaves automatic updates off for community plugins. To turn them on:
-
-1. Run `/plugin` and open the **Marketplaces** tab.
-2. Select **plum** and turn on auto-update.
-
-New versions then arrive in the background and load the next time you start
-Claude Code. To update by hand:
-
-    claude plugin marketplace update plum
-    claude plugin update plum@plum
-
-## Remove it
-
-    claude plugin uninstall plum@plum
-
-This also deletes everything Plum kept, including your streak. Add `--keep-data`
-to keep it. To pause Plum without removing it, disable it in `/plugin`.
 
 ## The artwork
 

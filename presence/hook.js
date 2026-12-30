@@ -22,6 +22,8 @@ const TOOLS = {
   AskUserQuestion: 'waiting', ExitPlanMode: 'waiting',
 };
 
+const EXTRAS = ['value', 'saved', 'today', 'biggest'];
+
 function statusFor(input) {
   switch (input.hook_event_name) {
     case 'SessionStart': return 'idle';
@@ -81,6 +83,7 @@ function main() {
     ...app,
     clientId,
     show: { stats: on('SHOW_STATS'), fun: on('SHOW_FUN'), streak: on('SHOW_STREAK'), addButton: on('SHOW_ADD_BUTTON'), context: off('SHOW_CONTEXT') },
+    extra: EXTRAS.includes(text('EXTRA_STAT').toLowerCase()) ? text('EXTRA_STAT').toLowerCase() : 'off',
     link: { label: text('LINK_LABEL'), url: text('LINK_URL') },
   };
   const saved = readJson(configFile);

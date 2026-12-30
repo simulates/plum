@@ -3,10 +3,13 @@
 // Nothing but numbers and the model ID leaves this file.
 const fs = require('fs');
 const { commandGroup, isCommit } = require('./groups');
+const { price } = require('./prices');
+const { day } = require('./journal');
 const CHUNK = 4 << 20;
 
 const empty = () => ({ offset: 0, model: '', tokens: 0, added: 0, removed: 0, commands: 0, lastId: '', lastUsage: 0, context: 0, baseContext: 0,
-  pending: {}, tasks: 0, done: {}, fails: 0, win: null, commitAt: 0, linesAt: 0 });
+  pending: {}, tasks: 0, done: {}, fails: 0, win: null, commitAt: 0, linesAt: 0,
+  cost: 0, saved: 0, unpriced: 0, lastPrice: null, day: '', dayTokens: 0 });
 
 function toolUse(t, c) {
   const input = c.input || {};
@@ -35,6 +38,15 @@ function toolResult(t, c, at) {
   else { t.win = { at, rounds: t.fails }; t.fails = 0; }
 }
 
+// Dollar totals. A reply with no known price is counted, not guessed.
+function addPrice(t, model, u, same) {
+  const add = (p, sign) => { if (p) { t.cost += sign * p.cost; t.saved += sign * p.saved; } else t.unpriced += sign; };
+  if (same) add(t.lastPrice, -1);
+  // Claude Code's own notices carry a "<...>" model and use no tokens.
+  t.lastPrice = String(model || '').startsWith('<') ? { cost: 0, saved: 0 } : price(model, u);
+  add(t.lastPrice, 1);
+}
+
 function addLine(t, line) {
   let o;
   try { o = JSON.parse(line); } catch { return; }
@@ -53,6 +65,12 @@ function addLine(t, line) {
       const uncached = !u.cache_creation_input_tokens && !u.cache_read_input_tokens;
       const input = uncached ? Math.max(0, (u.input_tokens || 0) - base) : (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0);
       const n = input + (u.output_tokens || 0);
+      addPrice(t, m.model, u, same);
+      if (at) {
+        const today = day(new Date(at));
+        if (today > t.day) { t.day = today; t.dayTokens = 0; }
+        if (today === t.day) t.dayTokens += n - (same ? t.lastUsage : 0);
+      }
       if (same) t.tokens -= t.lastUsage;
       t.baseContext = base;
       t.tokens += n;

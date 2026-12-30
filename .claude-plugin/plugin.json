@@ -1,7 +1,7 @@
 {
   "name": "plum",
   "displayName": "Plum",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Discord Rich Presence and statistics for Claude Code. Unofficial.",
   "author": {
     "name": "simulates",
@@ -25,6 +25,12 @@
       "title": "Show context meter",
       "description": "Show how full Claude's context is.",
       "default": false
+    },
+    "extra_stat": {
+      "type": "string",
+      "title": "Extra stat",
+      "description": "Add one stat to your card. Type value (what this session would cost at API prices, an estimate), saved (estimated savings from caching), today (tokens today), biggest (your biggest session) or off.",
+      "default": "off"
     },
     "show_fun": {
       "type": "boolean",

@@ -84,6 +84,27 @@ to keep it. To pause Plum without removing it, disable it in `/plugin`.
 Tokens are new input plus output. Re-read cached text and subagent work are not
 counted, so the number will not match your usage page.
 
+## Add one extra stat
+
+Off by default. Run `/plugin configure plum@plum` and set **Extra stat** to one
+of these words:
+
+| Type | Friends see |
+| :- | :- |
+| `value` | ≈ $4.20 API value |
+| `saved` | ≈ $9.10 saved by caching |
+| `today` | 310K tokens today |
+| `biggest` | Biggest session 1.2M tokens |
+| `off` | Nothing extra |
+
+**The dollar amounts are estimates, not your bill.** They show what this session
+would cost at Anthropic's public API prices, checked on 30 December 2026. Most
+people pay a subscription and are not charged this.
+
+- Subagent work is not included, so the real figure can be higher.
+- If any reply came from a model Plum has no price for, no amount is shown.
+- `today` and `biggest` count from when you choose one of them.
+
 ## Colour themes
 
 Plum adds eight themes, including Royal Plum. Run `/theme` in Claude Code to
@@ -104,7 +125,8 @@ pick one.
 | Get Plum button | A link to Plum | Show the Get Plum button |
 
 **Shared only if you switch it on:** your project folder name, how full Claude's
-context is, and a button with your own link.
+context is, one extra stat (such as estimated API value or tokens today), and a
+button with your own link.
 
 **Never shared:**
 
@@ -128,6 +150,8 @@ and it makes no internet connections of its own.
 - Your settings
 - The last card it showed
 - Your streak: the last day you coded, the number of days, and total minutes
+- If you choose `today` or `biggest`: today's tokens for each session, under a
+  scrambled code, and the size of your biggest session
 - While a session is open, a small note with its status, model, language and
   where its session record is. This is deleted when the session ends, or the
   next time Plum checks if Claude Code closed unexpectedly

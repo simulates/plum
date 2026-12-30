@@ -53,14 +53,20 @@ field, 2 buttons, activity types 0, 2, 3 and 5 only.
 - Known gap: users need Node.js 18+. A small standalone program would remove
   that and most of the memory use.
 
-## Planned: dollar estimate
+## Dollar estimate and extra stat
 
-- Off by default. Label it as an estimate, such as "≈ $4.20 API value", because
-  most people pay a subscription and are not charged this.
-- Work it out from the transcript's token types: input, output, cache writes
-  (5 minute and 1 hour) and cache reads, each with its own price.
-- Take prices from Anthropic's official pricing page, keep them in one file with
-  the date checked, and match exact model families.
-- Unknown or non-Claude models show no amount, never a guess.
+- One setting, `extra_stat`, off by default. Shown by `presence/features/extra.js`.
+  It is plain text, not a picker: the `options` key stops the plugin loading on
+  Claude Code before 2.1.271.
+- Always label amounts as an estimate, such as "≈ $4.20 API value", because most
+  people pay a subscription and are not charged this.
+- Prices live only in `presence/prices.js`, with the date checked. Take them from
+  Anthropic's official pricing page and match exact model families. When they
+  change, update the date there and in the README.
+- Unknown or non-Claude models show no amount, never a guess. One unpriced reply
+  hides the amount for the whole session.
 - Do not count one reply twice. It can span several transcript lines with the
   same message ID.
+- Subagent work is not counted, for tokens or dollars.
+- Daily totals and the biggest session are stored only when chosen, as numbers
+  under a one-way code. Never store the transcript path.

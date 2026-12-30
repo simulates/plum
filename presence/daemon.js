@@ -43,7 +43,7 @@ const ownsLock = () => {
 
 function currentSession() {
   let best = null;
-  let open = 0;
+  const all = [];
   let files = [];
   try { files = fs.readdirSync(sessionsDir).filter((f) => f.endsWith('.json')); } catch {}
   for (const f of files) {
@@ -54,19 +54,21 @@ function currentSession() {
     const gone = age > HARD_LIMIT || (s.pidStable ? !alive(s.pid) : age > QUIET_LIMIT);
     if (gone) { fs.rmSync(file, { force: true }); continue; }
     if (s.status === 'idle' && age > IDLE_HIDE) continue;
-    open++;
+    all.push(s);
     if (!best || s.at > best.at) best = s;
   }
-  if (best) best.open = open;
-  return best;
+  if (best) best.open = all.length;
+  return { best, all };
+}
+
+function totalsFor(session) {
+  if (!session.transcript) return null;
+  if (!totals.has(session.transcript)) totals.set(session.transcript, stats.empty());
+  return stats.update(totals.get(session.transcript), session.transcript);
 }
 
 function activityFor(session, config, control) {
-  let t = null;
-  if (session.transcript) {
-    if (!totals.has(session.transcript)) totals.set(session.transcript, stats.empty());
-    t = stats.update(totals.get(session.transcript), session.transcript);
-  }
+  const t = totalsFor(session);
   return compose({ session, config, control, stats: t || stats.empty(), journal: journal.view(), now: Date.now() });
 }
 
@@ -112,7 +114,11 @@ async function tick() {
     if (!config) return shutdown(); // presence switched off
     if (version.newer(config.version, VERSION)) return shutdown(); // updated: the next event starts the new one
     const control = readJson(path.join(dataDir, 'control.json')) || {};
-    const live = currentSession();
+    const { best: live, all } = currentSession();
+    // Kept only when chosen in settings, and for every open session.
+    if (config.extra === 'today' || config.extra === 'biggest') {
+      for (const s of all) { const t = totalsFor(s); if (t) journal.record(s.transcript, t); }
+    }
     if (live) journal.tick(live.status !== 'idle' && live.status !== 'waiting');
     const session = control.hideUntil > Date.now() ? null : live;
     if (live) lastSeen = Date.now();

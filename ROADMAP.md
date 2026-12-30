@@ -19,9 +19,10 @@ buttons.
 
 ## Next: extra stats
 
-- Estimated API value in dollars, off by default. See the rules in `CLAUDE.md`
-- Today's totals, biggest session, cache savings
-- One extra stat at a time, chosen in settings, or rotated every 30 seconds
+- Done in 1.8: one extra stat, chosen in settings: estimated API value, cache
+  savings, today's tokens or biggest session
+- Rotate between extra stats every 30 seconds
+- Count subagent work
 
 ## 3. Personality
 

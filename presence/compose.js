@@ -2,7 +2,7 @@
 // Builds the Discord card. Each feature may change it, in this order; later
 // features win. To add one, create a file in features/ and list it here.
 const TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 };
-const FEATURES = ['needsme', 'boss', 'celebrate', 'rare', 'stats', 'language', 'progress', 'moods', 'streak', 'focus', 'buttons']
+const FEATURES = ['needsme', 'boss', 'celebrate', 'rare', 'stats', 'extra', 'language', 'progress', 'moods', 'streak', 'focus', 'buttons']
   .map((name) => require(`./features/${name}`));
 
 function compose(ctx) {

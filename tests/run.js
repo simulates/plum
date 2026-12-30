@@ -6,6 +6,7 @@ const stats = require('../presence/stats');
 const g = require('../presence/groups');
 const { Journal } = require('../presence/journal');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json')));
+const { price } = require('../presence/prices');
 const now = new Date(2026, 5, 10, 14, 0).getTime();
 const card = (s = {}, st = {}, x = {}) => compose({ now, control: {}, journal: { streak: 1, level: 1 }, config: { ...app, addUrl: '', rare: [], ...x.config }, ...x.ctx,
   session: { status: 'edit', start: now - 1000, open: 1, ...s }, stats: { ...stats.empty(), ...st } });
@@ -46,6 +47,65 @@ const T = {
     assert.equal(t.fails, 2); assert(t.commitAt > 0); assert.equal(t.tasks, 2); assert.equal(Object.keys(t.done).length, 1); assert.equal(t.commands, 3);
     L.length = 0; run('npm test', false); fs.appendFileSync(f, L.map((x) => `${JSON.stringify(x)}\n`).join('')); stats.update(t, f);
     assert.equal(t.fails, 0); assert.equal(t.win.rounds, 2); fs.rmSync(f);
+  },
+  'prices': () => {
+    const M = 1e6, all = { input_tokens: M, output_tokens: M, cache_read_input_tokens: M, cache_creation_input_tokens: 2 * M, cache_creation: { ephemeral_5m_input_tokens: M, ephemeral_1h_input_tokens: M } };
+    const near = (a, b) => assert(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+    near(price('claude-opus-5-6', all).cost, 4 + 20 + 0.2 + 5 + 8);
+    near(price('claude-opus-5-6[1m]', all).cost, 37.2);
+    near(price('claude-haiku-4-5-20251001', { input_tokens: M, output_tokens: M }).cost, 6);
+    near(price('claude-opus-5-6', { ...all, speed: 'fast' }).cost, 74.4);
+    near(price('claude-opus-5-6', { ...all, inference_geo: 'us' }).cost, 37.2 * 1.1);
+    near(price('claude-opus-5-6', { input_tokens: 0, output_tokens: 0, server_tool_use: { web_search_requests: 3 } }).cost, 0.03);
+    near(price('claude-haiku-5-5', { input_tokens: 1000, cache_read_input_tokens: 99000, output_tokens: 1000 }).cost, (0.1 * 1000 + 0.01 * 99000 + 0.5 * 1000) / M);
+    near(price('claude-haiku-5-5', { input_tokens: 1001, cache_read_input_tokens: 99000, output_tokens: 1000 }).cost, (0.5 * 1001 + 0.05 * 99000 + 2.5 * 1000) / M);
+    // Saved: reads at the cheap rate, less the extra paid to write the cache.
+    near(price('claude-opus-5-6', all).saved, (4 - 0.2) - (5 - 4) - (8 - 4));
+  },
+  'unknown prices are never guessed': () => {
+    const u = { input_tokens: 10, output_tokens: 10 };
+    for (const id of ['deepseek-chat', 'claude-opus-9', 'claude-opus-5-7', 'claude-opus-5-6-acme', 'my-claude-opus-5-6', 'us.anthropic.claude-opus-5-6-v1:0', 'constructor', '', undefined]) assert.equal(price(id, u), null, String(id));
+    for (const x of [{ speed: 'warp' }, { inference_geo: 'mars' }, { service_tier: 'batch' }, { cache_creation_input_tokens: 5 }, { iterations: [{ type: 'compaction' }] }, { fallback_credit: {} }, { input_tokens: 'x' }]) assert.equal(price('claude-opus-5-6', { ...u, ...x }), null, JSON.stringify(x));
+    assert.equal(price('claude-haiku-4-5', { ...u, speed: 'fast' }), null);
+  },
+  'session value': () => {
+    const f = path.join(os.tmpdir(), `v${process.pid}.jsonl`);
+    const line = (id, model, u) => `${JSON.stringify({ type: 'assistant', timestamp: '2026-06-10T12:00:00Z', message: { id, model, usage: u, content: [] } })}\n`;
+    const u = { input_tokens: 1e6, output_tokens: 1e6, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    fs.writeFileSync(f, line('a', 'claude-opus-5-6', { ...u, output_tokens: 5 }) + line('a', 'claude-opus-5-6', u) + line('a', 'claude-opus-5-6', u) + line('s', '<synthetic>', { input_tokens: 0, output_tokens: 0 }) + line('b', 'claude-sonnet-5-6', u));
+    const t = stats.update(stats.empty(), f);
+    assert(Math.abs(t.cost - 36) < 1e-9); assert.equal(t.unpriced, 0);
+    fs.appendFileSync(f, line('c', 'acme-model', u) + line('c', 'acme-model', u)); stats.update(t, f);
+    assert.equal(t.unpriced, 1); fs.rmSync(f);
+  },
+  'extra stat': () => {
+    const x = (extra, st, journal, show) => card({}, { tokens: 1000, ...st }, { config: { extra, show }, ctx: { journal: { streak: 1, level: 1, ...journal } } }).state;
+    const money = { cost: 4.2, saved: 1234.5, unpriced: 0 }, days = { today: 310000, biggest: 1200000 };
+    assert.equal(x('off', money, days), '1.0K tokens'); assert.equal(x(undefined, money, days), '1.0K tokens');
+    assert.equal(x('value', money), '1.0K tokens \u00b7 \u2248 $4.20 API value');
+    assert.equal(x('saved', money), '1.0K tokens \u00b7 \u2248 $1,235 saved by caching');
+    assert.equal(x('today', money, days), '1.0K tokens \u00b7 310K tokens today');
+    assert.equal(x('biggest', money, days), '1.0K tokens \u00b7 Biggest session 1.2M tokens');
+    for (const k of ['value', 'saved']) { assert.equal(x(k, { ...money, unpriced: 1 }), '1.0K tokens'); assert.equal(x(k, { cost: 0.004, saved: -2 }), '1.0K tokens'); }
+    assert.equal(x('constructor', money, days), '1.0K tokens');
+    assert.equal(x('value', money, days, { stats: false }), undefined);
+  },
+  'today and biggest': () => {
+    const f = path.join(os.tmpdir(), `d${process.pid}.json`); let d = new Date(2026, 0, 30, 12);
+    const secret = '/home/me/secret-project/abc.jsonl', j = new Journal(f, () => d);
+    j.record(secret, { day: '2026-01-30', dayTokens: 100, tokens: 500 }); j.record(secret, { day: '2026-01-30', dayTokens: 150, tokens: 550 }); j.record('/b', { day: '2026-01-30', dayTokens: 20, tokens: 20 }); j.record('/old', { day: '2026-01-29', dayTokens: 900, tokens: 900 });
+    assert.equal(j.view().today, 170); assert.equal(j.view().biggest, 900);
+    j.save(); assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /secret|jsonl|home/);
+    const again = new Journal(f, () => d); again.record(secret, { day: '2026-01-30', dayTokens: 160, tokens: 560 }); assert.equal(again.view().today, 180);
+    d = new Date(2026, 0, 31, 0, 1); assert.equal(again.view().today, 0); again.record('/b', { day: '2026-01-31', dayTokens: 7, tokens: 27 }); assert.equal(again.view().today, 7);
+    fs.rmSync(f);
+  },
+  'tokens by day': () => {
+    const f = path.join(os.tmpdir(), `e${process.pid}.jsonl`);
+    const line = (id, at, out) => `${JSON.stringify({ type: 'assistant', timestamp: at.toISOString(), message: { id, model: 'claude-opus-5-6', usage: { input_tokens: 0, cache_read_input_tokens: 1, output_tokens: out }, content: [] } })}\n`;
+    const late = new Date(2026, 0, 30, 23, 59), early = new Date(2026, 0, 31, 0, 1);
+    fs.writeFileSync(f, line('a', late, 100) + line('b', late, 10) + line('b', early, 15) + line('c', early, 30));
+    const t = stats.update(stats.empty(), f); assert.equal(t.tokens, 145); assert.equal(t.day, '2026-01-31'); assert.equal(t.dayTokens, 35); fs.rmSync(f);
   },
 };
 let bad = 0;

@@ -1,15 +1,23 @@
 # Plum
 
-Discord Rich Presence and statistics for Claude Code, shipped as a Claude Code
-plugin. This folder is both the plugin and its marketplace (`plum@plum`).
+Discord Rich Presence and statistics for Claude Code, Codex and OpenCode. This
+folder is both the Claude Code plugin and its marketplace (`plum@plum`), and it
+also holds the Codex manifest (`.codex-plugin/plugin.json`, `hooks/codex.json`)
+and the OpenCode plugin (`opencode/index.js`).
 Repo: `simulates/plum`. Page: `docs/`, served at https://simulates.github.io/plum/.
 
 ## How it works
 
-1. `hooks/hooks.json` runs `presence/hook.js` on Claude Code events. It writes a
-   small session note to `CLAUDE_PLUGIN_DATA` and starts the helper if needed.
+1. `hooks/hooks.json` runs `presence/hook.js` on Claude Code events, and
+   `hooks/codex.json` does the same for Codex. It writes a small session note to
+   the shared data folder (`~/.plum`, or `PLUM_DATA_DIR`) and starts the helper
+   if needed. The OpenCode plugin calls the same recorder in-process and writes a
+   tiny counts-only record. Its TUI part (`opencode/tui.js`) leaves a marker of
+   open session codes while a terminal window is open, because OpenCode's
+   background server outlives the window.
 2. `presence/daemon.js` is the single background helper. It reads the notes,
-   counts totals from the transcript (`stats.js`), builds the card
+   counts totals from the transcript (`stats.js` for Claude Code, `codex.js` for
+   Codex rollouts, compact records for OpenCode), builds the card
    (`compose.js` plus `presence/features/*.js`, in order) and sends it over
    Discord's local socket (`ipc.js`).
 3. `app.json` holds the public Discord Application ID, wording, activity types,
@@ -47,6 +55,9 @@ field, 2 buttons, activity types 0, 2, 3 and 5 only.
 ## State
 
 - Works on real Discord on Windows (first seen on 1.5.0).
+- Codex and OpenCode support added in 1.9.0. OpenCode status was seen live on
+  Windows (OpenCode 2.6.7); the Codex plugin installed and its hooks loaded on
+  Windows (Codex CLI 0.180.0).
 - Not yet checked: model name and token fixes from 1.5.1, status pictures, the
   Get Plum button as seen by a friend, the `claude-cli://` install link, macOS
   and Linux.

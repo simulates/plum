@@ -1,16 +1,17 @@
 'use strict';
-// Usage: node doctor.js <plugin data dir>
+// Usage: node doctor.js [plugin data dir]
 const fs = require('fs');
 const path = require('path');
 const { DiscordIPC } = require('./ipc');
-const dir = process.argv[2] || '';
+const { prepareDataDir } = require('./paths');
+const dir = process.argv[2] || prepareDataDir(process.env);
 const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; } };
 
 (async () => {
   console.log(`Node ${process.version} on ${process.platform}`);
   const config = read('config.json');
   if (!config) {
-    console.log('Nothing recorded yet. Send a message in Claude Code and try again. If this persists, app.json in the plugin has no Discord application ID.');
+    console.log('Nothing recorded yet. Send a message in Claude Code, Codex or OpenCode and try again. If this persists, app.json in the plugin has no Discord application ID.');
     return;
   }
   let running = false;

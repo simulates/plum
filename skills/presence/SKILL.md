@@ -5,7 +5,7 @@ disable-model-invocation: true
 
 Run this command and tell the user in a sentence or two what it found and how to fix any problem:
 
-`node "${CLAUDE_PLUGIN_ROOT}/presence/doctor.js" "${CLAUDE_PLUGIN_DATA}"`
+`node "${CLAUDE_PLUGIN_ROOT}/presence/doctor.js"`
 
 Notes for interpreting it:
 - Presence only works with the Discord desktop app on the same machine. Browser and phone Discord do not work.

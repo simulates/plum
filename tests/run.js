@@ -26,7 +26,7 @@ const T = {
   'odd characters removed': () => assert.equal(card({ project: 'a\u202eb\n' }).details, 'Editing code in ab'),
   'long commands stay quick': () => { const t = Date.now(); g.commandGroup('git -a '.repeat(1e5)); g.isCommit('git -a '.repeat(1e5)); assert(Date.now() - t < 500); },
   'no network, shell or eval': () => { const w = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? w(path.join(d, e.name)) : [path.join(d, e.name)])); for (const f of w(path.join(__dirname, '../presence'))) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /require\('(https?|http2|dgram|dns|tls|vm)'\)|\bfetch\(|\beval\(|new Function|execSync|exec\(['"`]|shell: true/, f); },
-  'model names': () => { for (const [a, b] of [['claude-opus-5-6[1m]', 'Opus 5.6'], ['us.anthropic.claude-haiku-4-5-20251001-v1:0', 'Haiku 4.5'], ['claude-3-5-sonnet-20241022', 'Sonnet 3.5'], ['deepseek/deepseek-chat', 'DeepSeek'], ['deepseek-v3.2', 'DeepSeek 3.2'], ['gpt-5-acme-prod', 'GPT 5'], ['glm-4.6', 'GLM 4.6'], ['acme-secret-model', 'Custom model'], ['/home/me/private.gguf', 'Custom model'], ['<synthetic>', ''], ['', '']]) assert.equal(stats.modelName(a), b); },
+  'model names': () => { for (const [a, b] of [['claude-opus-5-6[1m]', 'Opus 5.6'], ['us.anthropic.claude-haiku-4-5-20251001-v1:0', 'Haiku 4.5'], ['claude-3-5-sonnet-20241022', 'Sonnet 3.5'], ['deepseek/deepseek-chat', 'DeepSeek'], ['deepseek/deepseek-v4.1-flash', 'DeepSeek 4.1 Flash'], ['z-ai/glm-5.3-flash', 'GLM 5.3 Flash'], ['deepseek-v3.2', 'DeepSeek 3.2'], ['gpt-5-acme-prod', 'GPT 5'], ['glm-4.6', 'GLM 4.6'], ['acme-secret-model', 'Custom model'], ['/home/me/private.gguf', 'Custom model'], ['<synthetic>', ''], ['', '']]) assert.equal(stats.modelName(a), b); },
   'uncached chats are not recounted': () => {
     const f = path.join(os.tmpdir(), `u${process.pid}.jsonl`);
     const line = (id, u) => `${JSON.stringify({ type: 'assistant', message: { id, model: 'deepseek-chat', usage: u, content: [] } })}\n`;
@@ -107,7 +107,219 @@ const T = {
     fs.writeFileSync(f, line('a', late, 100) + line('b', late, 10) + line('b', early, 15) + line('c', early, 30));
     const t = stats.update(stats.empty(), f); assert.equal(t.tokens, 145); assert.equal(t.day, '2026-01-31'); assert.equal(t.dayTokens, 35); fs.rmSync(f);
   },
+  'codex transcript': () => {
+    const f = path.join(os.tmpdir(), `c${process.pid}.jsonl`);
+    const at = new Date(2026, 5, 10, 12, 0, 0).toISOString();
+    const L = [
+      { timestamp: at, type: 'session_meta', payload: { session_id: 's', cwd: '/x' } },
+      { timestamp: at, type: 'turn_context', payload: { model: 'gpt-6.3-astra' } },
+      { timestamp: at, type: 'token_usage_record', payload: { model: 'gpt-6.3-astra', response_id: 'r1', usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 50 } } },
+      { timestamp: at, type: 'token_usage_record', payload: { model: 'gpt-6.3-astra', response_id: 'r2', usage: { input_tokens: 1200, cached_input_tokens: 1000, output_tokens: 80 } } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'task_started', model_context_window: 200000 } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'item_completed', item: { type: 'CommandExecution', command: ['bash', '-lc', 'npm test'], exit_code: 1, status: 'failed' } } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'item_completed', item: { type: 'CommandExecution', command: ['npm', 'test'], exit_code: 1, status: 'failed' } } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'item_completed', item: { type: 'CommandExecution', command: 'npm test', exit_code: 0, status: 'completed' } } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'item_completed', item: { type: 'CommandExecution', command: 'git commit -m x', exit_code: 0, status: 'completed' } } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'item_completed', item: { type: 'FileChange', changes: { a: { type: 'update', unified_diff: '@@ -1 +1,2 @@\n-old\n+new\n+more\n' } } } } },
+      { timestamp: at, type: 'response_item', payload: { type: 'function_call', name: 'update_plan', arguments: JSON.stringify({ plan: [{ status: 'completed' }, { status: 'in_progress' }] }) } },
+    ];
+    fs.writeFileSync(f, L.map((x) => `${JSON.stringify(x)}\n`).join(''));
+    const t = stats.update(stats.empty(), f);
+    assert.equal(stats.modelName(t.model), 'GPT 6.3');
+    assert.equal(t.window, 200000); assert.equal(t.context, 1200);
+    assert.equal(t.tokens, 800 + 130); assert.equal(t.day, '2026-06-10'); assert.equal(t.dayTokens, 930);
+    assert.equal(t.commands, 4); assert.equal(t.fails, 0); assert.equal(t.win.rounds, 2); assert(t.commitAt > 0);
+    assert.equal(t.added, 2); assert.equal(t.removed, 1); assert.equal(t.tasks, 2); assert.equal(Object.keys(t.done).length, 1);
+    assert.equal(t.unpriced, 2); assert.equal(t.cost, 0);
+    const again = stats.update(t, f); assert.equal(again.tokens, 930);
+    fs.rmSync(f);
+  },
+  'opencode records': () => {
+    const f = path.join(os.tmpdir(), `o${process.pid}.jsonl`);
+    const at = new Date(2026, 5, 10, 12, 0, 0).getTime();
+    const L = [
+      { type: 'plum', event: 'usage', at, model: 'deepseek/deepseek-v4.1-flash', window: 128000, input: 100, output: 10, reasoning: 5, read: 50, write: 0 },
+      { type: 'plum', event: 'usage', at, model: 'deepseek/deepseek-v4.1-flash', window: 128000, input: 300, output: 40, reasoning: 10, read: 80, write: 20 },
+      { type: 'plum', event: 'usage', at, model: 'deepseek/deepseek-v4.1-flash', window: 128000, input: 100, output: 20, reasoning: 0, read: 0, write: 0 },
+      { type: 'plum', event: 'use', at, id: 'u1', kind: 'test' },
+      { type: 'plum', event: 'result', at, id: 'u1', error: true },
+      { type: 'plum', event: 'use', at, id: 'u2', kind: 'test' },
+      { type: 'plum', event: 'result', at, id: 'u2', error: false },
+      { type: 'plum', event: 'use', at, id: 'u3', kind: 'commit' },
+      { type: 'plum', event: 'result', at, id: 'u3', error: false },
+      { type: 'plum', event: 'lines', at, added: 1200, removed: 5 },
+      { type: 'plum', event: 'tasks', at, tasks: 3, done: 2 },
+    ];
+    fs.writeFileSync(f, L.map((x) => `${JSON.stringify(x)}\n`).join(''));
+    const t = stats.update(stats.empty(), f);
+    assert.equal(stats.modelName(t.model), 'DeepSeek 4.1 Flash');
+    assert.equal(t.tokens, 115 + 255 + 120); assert.equal(t.context, 100); assert.equal(t.window, 128000);
+    assert.equal(t.commands, 3); assert.equal(t.fails, 0); assert.equal(t.win.rounds, 1); assert(t.commitAt > 0);
+    assert.equal(t.added, 1200); assert.equal(t.removed, 5); assert(t.linesAt > 0);
+    assert.equal(t.tasks, 3); assert.equal(Object.keys(t.done).length, 2); assert.equal(t.unpriced, 3);
+    // Context follows the latest step, not the session-wide cumulative cache reads.
+    const g = path.join(os.tmpdir(), `o2${process.pid}.jsonl`);
+    const u = (input, read) => `${JSON.stringify({ type: 'plum', event: 'usage', at, input, output: 1, reasoning: 0, read, write: 0 })}\n`;
+    fs.writeFileSync(g, u(100, 50) + u(150, 4000));
+    const t2 = stats.update(stats.empty(), g); assert.equal(t2.context, 50 + 3950); fs.rmSync(g);
+    fs.rmSync(f);
+  },
+  'agent labels and hover': () => {
+    const wait = { status: 'waiting', since: now - 200000 };
+    const claude = card(wait), codex = card({ ...wait, agent: 'codex' }), oc = card({ ...wait, agent: 'opencode' });
+    assert.equal(claude.details, 'Claude is waiting for me'); assert.equal(claude.assets.large_text, 'Using Claude Code');
+    assert.equal(codex.details, 'Codex is waiting for me'); assert.equal(codex.assets.large_text, 'Using Codex');
+    assert.equal(oc.details, 'OpenCode is waiting for me'); assert.equal(oc.assets.large_text, 'Using OpenCode');
+  },
+  'hook record': () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-hook-'));
+    const hook = require('../presence/hook');
+    const env = { PLUM_DATA_DIR: dir };
+    const t = Date.now() / 1000;
+    fs.writeFileSync(path.join(dir, 'daemon.lock'), 'x'); fs.utimesSync(path.join(dir, 'daemon.lock'), t, t);
+    const transcript = path.join(dir, 'opencode-note.jsonl');
+    hook.record({ hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/x/app', tool_name: 'Bash', tool_input: { command: 'npm test' } }, env, { agent: 'opencode', pid: process.pid, transcript, daemon: false });
+    let note = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', 's1.json')));
+    assert.equal(note.agent, 'opencode'); assert.equal(note.status, 'test'); assert.equal(note.ownTranscript, true); assert.equal(note.pidStable, true);
+    let config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json')));
+    assert.equal(config.show.fun, true); assert.equal(config.show.project, false); assert.equal(config.extra, 'off');
+    config.extra = 'value'; fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config));
+    hook.record({ hook_event_name: 'PreToolUse', session_id: 's2', tool_name: 'apply_patch', tool_input: { command: '*** Update File: src/a.ts\n@@\n+x\n*** End Patch' }, model: 'gpt-6.3-astra' }, env, { agent: 'codex', daemon: false });
+    note = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', 's2.json')));
+    assert.equal(note.agent, 'codex'); assert.equal(note.status, 'edit'); assert.equal(note.lang.name, 'TypeScript');
+    config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json')));
+    assert.equal(config.extra, 'value');
+    hook.record({ hook_event_name: 'SessionEnd', session_id: 's1' }, env, { agent: 'opencode', daemon: false });
+    assert(!fs.existsSync(path.join(dir, 'sessions', 's1.json')));
+    hook.record({ hook_event_name: 'SessionEnd', session_id: 's2' }, env, { agent: 'codex', daemon: false });
+    const claudeEnv = { PLUM_DATA_DIR: dir, CLAUDE_PLUGIN_OPTION_SHOW_FUN: 'false', CLAUDE_PLUGIN_OPTION_EXTRA_STAT: 'saved' };
+    hook.record({ hook_event_name: 'UserPromptSubmit', session_id: 's3' }, claudeEnv, { daemon: false });
+    config = JSON.parse(fs.readFileSync(path.join(dir, 'config.json')));
+    assert.equal(config.show.fun, false); assert.equal(config.extra, 'saved');
+    fs.rmSync(dir, { recursive: true, force: true });
+  },
+  'clients': () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-cli-'));
+    const c = require('../presence/clients');
+    const file = c.writeClient(d, 'test-token', ['ses_a', 'ses_b']);
+    assert(c.openSessions(d).has('ses_a')); assert(c.openSessions(d).has('ses_b'));
+    fs.writeFileSync(path.join(c.clientsDir(d), 'tui-dead.json'), JSON.stringify({ pid: 2147483647, sessions: ['ses_dead'] }));
+    assert(!c.openSessions(d).has('ses_dead'));
+    assert(!fs.existsSync(path.join(c.clientsDir(d), 'tui-dead.json')));
+    c.removeClientFile(file); assert.equal(c.openSessions(d).size, 0);
+    fs.rmSync(d, { recursive: true, force: true });
+  },
+  'opencode tui marker': async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-tui-'));
+    const old = process.env.PLUM_DATA_DIR; process.env.PLUM_DATA_DIR = d;
+    const { pathToFileURL } = require('url');
+    const mod = await import(`${pathToFileURL(path.join(__dirname, '../opencode/tui.js')).href}?t=${Date.now()}`);
+    const context = { ui: { router: { current: () => ({ type: 'session', sessionID: 'ses_tui' }) }, tabs: { enabled: () => false, list: () => [] } } };
+    const cleanup = mod.default.setup(context);
+    const clients = require('../presence/clients');
+    assert(clients.openSessions(d).has('ses_tui'));
+    await cleanup();
+    assert.equal(clients.openSessions(d).size, 0);
+    if (old === undefined) delete process.env.PLUM_DATA_DIR; else process.env.PLUM_DATA_DIR = old;
+    fs.rmSync(d, { recursive: true, force: true });
+  },
+  'opencode plugin': async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-oc-'));
+    const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-proj-'));
+    const t = Date.now() / 1000;
+    fs.writeFileSync(path.join(dir, 'daemon.lock'), 'x'); fs.utimesSync(path.join(dir, 'daemon.lock'), t, t);
+    const old = process.env.PLUM_DATA_DIR; process.env.PLUM_DATA_DIR = dir;
+    const queue = []; let wake = null;
+    const push = (event) => { queue.push(event); if (wake) { wake(); wake = null; } };
+    const mock = {
+      location: { directory: proj }, options: {},
+      model: { list: async () => ({ data: [{ id: 'deepseek/deepseek-v4.1-flash', providerID: 'openscale', limit: { context: 128000 } }] }) },
+      session: {
+        hooks: {},
+        async hook(name, cb) { this.hooks[name] = cb; return { dispose() {} }; },
+        async get({ sessionID }) { return { id: sessionID, location: { directory: proj }, model: { id: 'deepseek/deepseek-v4.1-flash', providerID: 'openscale' } }; },
+      },
+      tool: {
+        hooks: {},
+        async hook(name, cb) { this.hooks[name] = cb; return { dispose() {} }; },
+      },
+      event: { subscribe: ({ signal }) => ({ async *[Symbol.asyncIterator]() {
+        while (!signal.aborted) {
+          if (queue.length) { yield queue.shift(); continue; }
+          await new Promise((r) => { wake = r; });
+        }
+      } }) },
+    };
+    const { pathToFileURL } = require('url');
+    const mod = await import(`${pathToFileURL(path.join(__dirname, '../opencode/index.js')).href}?t=${Date.now()}`);
+    const cleanup = await mod.default.setup(mock);
+    const tick = () => new Promise((r) => setTimeout(r, 15));
+    await tick();
+    push({ type: 'session.created', created: Date.now(), location: { directory: proj }, data: { sessionID: 'ses_main', location: { directory: proj }, model: { id: 'deepseek/deepseek-v4.1-flash', providerID: 'openscale' } } });
+    await tick();
+    await mock.session.hooks.prompt({ sessionID: 'ses_main' });
+    for (const [id, error] of [['c1', true], ['c2', true], ['c3', false]]) {
+      await mock.tool.hooks['execute.before']({ tool: 'shell', input: { command: 'npm test' }, sessionID: 'ses_main', id, messageID: 'm' });
+      await mock.tool.hooks['execute.after']({ tool: 'shell', input: { command: 'npm test' }, sessionID: 'ses_main', id, messageID: 'm', status: 'completed', result: { metadata: { exit: error ? 1 : 0 } } });
+    }
+    push({ type: 'session.usage.updated', created: Date.now(), location: { directory: proj }, data: { sessionID: 'ses_main', tokens: { input: 300, output: 40, reasoning: 10, cache: { read: 80, write: 0 } }, cost: 0 } });
+    await tick();
+    let note = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', 'ses_main.json')));
+    assert.equal(note.agent, 'opencode'); assert.equal(note.model, 'deepseek/deepseek-v4.1-flash');
+    const statsFile = note.transcript;
+    let totals = stats.update(stats.empty(), statsFile);
+    assert.equal(totals.commands, 3); assert.equal(totals.tokens, 350); assert.equal(totals.win.rounds, 2);
+    assert.equal(totals.fails, 0); assert.equal(totals.context, 380); assert.equal(totals.window, 128000);
+    push({ type: 'session.idle', created: Date.now(), location: { directory: proj }, data: { sessionID: 'ses_main' } });
+    await tick();
+    note = JSON.parse(fs.readFileSync(path.join(dir, 'sessions', 'ses_main.json')));
+    assert.equal(note.status, 'idle');
+    push({ type: 'session.created', created: Date.now(), location: { directory: proj }, data: { sessionID: 'ses_sub', parentID: 'ses_main', location: { directory: proj } } });
+    await tick();
+    assert(!fs.existsSync(path.join(dir, 'sessions', 'ses_sub.json')));
+    push({ type: 'session.deleted', created: Date.now(), location: { directory: proj }, data: { sessionID: 'ses_main' } });
+    await tick();
+    assert(!fs.existsSync(path.join(dir, 'sessions', 'ses_main.json')));
+    assert(!fs.existsSync(statsFile));
+    await cleanup();
+    if (old === undefined) delete process.env.PLUM_DATA_DIR; else process.env.PLUM_DATA_DIR = old;
+    fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(proj, { recursive: true, force: true });
+  },
+  'hook edge cases': async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-edge-'));
+    const hook = require('../presence/hook');
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f)));
+    const env = { PLUM_DATA_DIR: dir }, on = { ...env, CLAUDE_PLUGIN_OPTION_SHOW_PROJECT: 'true', CLAUDE_PROJECT_DIR: '/x/app' };
+    const send = (id, event, e, opts) => { hook.record({ session_id: id, cwd: '/x/other', ...event }, e, { daemon: false, ...opts }); return read(`sessions/${id}.json`); };
+    const prompt = { hook_event_name: 'UserPromptSubmit' };
+    // The project folder is shown, not whichever folder the session moved into.
+    assert.equal(send('a', prompt, on).project, 'app');
+    // Another agent does not take its folder from Claude Code's variables.
+    assert.equal(send('b', prompt, on, { agent: 'codex' }).project, 'other');
+    // Settings that are gone go back to the defaults.
+    assert.equal(send('a', prompt, env).project, ''); assert.equal(read('config.json').show.project, false);
+    // OpenCode's own options stay with OpenCode.
+    const own = send('c', prompt, env, { agent: 'opencode', pid: process.pid, options: { showProject: true, showStats: false, extraStat: 'value' } });
+    assert.equal(own.project, 'other'); assert.equal(own.settings.show.stats, false); assert.equal(own.settings.extra, 'value');
+    assert.equal(read('config.json').show.project, false); assert.equal(read('config.json').show.stats, true); assert.equal(read('config.json').extra, 'off');
+    assert.equal(send('d', prompt, env, { agent: 'codex' }).project, '');
+    assert.match(card({}, { tokens: 5000 }).state, /5\.0K/); assert.doesNotMatch(card({ settings: own.settings }, { tokens: 5000 }).state || '', /5\.0K/);
+    // Nothing follows a compaction the user asked for, so it ends as idle.
+    assert.equal(send('a', { hook_event_name: 'SessionStart', source: 'compact' }, env).status, 'idle');
+    assert.equal(send('d', { hook_event_name: 'PostCompact', trigger: 'manual' }, env, { agent: 'codex' }).status, 'idle');
+    assert.equal(send('d', { hook_event_name: 'PostCompact', trigger: 'auto' }, env, { agent: 'codex' }).status, 'think');
+    // A missing Node.js must not take down the program Plum runs inside.
+    let crash = null; const caught = (e) => { crash = e; };
+    process.once('uncaughtException', caught);
+    send('e', prompt, env, { agent: 'opencode', pid: process.pid, daemon: true, node: 'plum-no-such-program' });
+    await new Promise((r) => setTimeout(r, 300));
+    process.removeListener('uncaughtException', caught);
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(crash, null);
+  },
 };
-let bad = 0;
-for (const [k, f] of Object.entries(T)) { try { f(); console.log('ok  ', k); } catch (e) { bad++; console.log('FAIL', k, e.message); } }
-process.exit(bad ? 1 : 0);
+(async () => {
+  let bad = 0;
+  for (const [k, f] of Object.entries(T)) { try { await f(); console.log('ok  ', k); } catch (e) { bad++; console.log('FAIL', k, e.message); } }
+  process.exit(bad ? 1 : 0);
+})();

@@ -5,13 +5,16 @@ const TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 };
 const FEATURES = ['needsme', 'boss', 'celebrate', 'rare', 'stats', 'extra', 'language', 'progress', 'moods', 'streak', 'focus', 'buttons']
   .map((name) => require(`./features/${name}`));
 
-function compose(ctx) {
-  const { session, config } = ctx;
+function compose(given) {
+  const { session } = given;
+  const config = { ...given.config, ...session.settings };
+  const ctx = { ...given, config };
   const states = config.states || {};
+  const agent = session.agent && config.agents && config.agents[session.agent];
   const card = {
     look: states[session.status] || states.tool || {},
     use(name) { if (states[name]) this.look = states[name]; return Boolean(states[name]); },
-    text: '', suffix: [], line: [], hover: [config.hoverText].filter(Boolean),
+    text: '', suffix: [], line: [], hover: [(agent && agent.hover) || config.hoverText].filter(Boolean),
     badge: null, buttons: [], timestamps: { start: session.start }, special: false,
   };
   const show = { stats: true, fun: true, streak: true, addButton: true, context: false, ...config.show };

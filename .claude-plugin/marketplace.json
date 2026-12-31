@@ -1,6 +1,6 @@
 {
   "name": "plum",
-  "description": "Discord Rich Presence and statistics for Claude Code",
+  "description": "Discord Rich Presence and statistics for Claude Code, Codex and OpenCode",
   "owner": {
     "name": "simulates"
   },
@@ -8,7 +8,7 @@
     {
       "name": "plum",
       "source": "./",
-      "description": "Discord Rich Presence and statistics for Claude Code"
+      "description": "Discord Rich Presence and statistics for Claude Code, Codex and OpenCode"
     }
   ]
 }

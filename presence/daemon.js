@@ -1,9 +1,10 @@
 'use strict';
 // One background process per user. Holds the Discord connection and shows the
-// most recently active Claude Code session. Exits when no sessions remain.
+// most recently active coding session. Exits when no sessions remain.
 const fs = require('fs');
 const path = require('path');
 const { DiscordIPC } = require('./ipc');
+const { openSessions } = require('./clients');
 const stats = require('./stats');
 const version = require('./version');
 const VERSION = version.own();
@@ -45,14 +46,27 @@ function currentSession() {
   let best = null;
   const all = [];
   let files = [];
+  let open = null;
   try { files = fs.readdirSync(sessionsDir).filter((f) => f.endsWith('.json')); } catch {}
   for (const f of files) {
     const file = path.join(sessionsDir, f);
     const s = readJson(file);
     if (!s) continue;
     const age = Date.now() - s.at;
-    const gone = age > HARD_LIMIT || (s.pidStable ? !alive(s.pid) : age > QUIET_LIMIT);
-    if (gone) { fs.rmSync(file, { force: true }); continue; }
+    let gone = age > HARD_LIMIT || (s.pidStable ? !alive(s.pid) : age > QUIET_LIMIT);
+    // OpenCode's server can outlive the terminal window. Only keep an
+    // OpenCode session while its TUI window has it open, or while work is
+    // actively running (such as `opencode run`).
+    if (!gone && s.agent === 'opencode') {
+      if (!open) open = openSessions(dataDir);
+      const id = f.slice(0, -5);
+      if (!open.has(id) && (['idle', 'waiting'].includes(s.status) || age > QUIET_LIMIT)) gone = true;
+    }
+    if (gone) {
+      fs.rmSync(file, { force: true });
+      if (s.ownTranscript && s.transcript) { try { fs.rmSync(s.transcript, { force: true }); } catch {} }
+      continue;
+    }
     if (s.status === 'idle' && age > IDLE_HIDE) continue;
     all.push(s);
     if (!best || s.at > best.at) best = s;
@@ -115,9 +129,11 @@ async function tick() {
     if (version.newer(config.version, VERSION)) return shutdown(); // updated: the next event starts the new one
     const control = readJson(path.join(dataDir, 'control.json')) || {};
     const { best: live, all } = currentSession();
-    // Kept only when chosen in settings, and for every open session.
-    if (config.extra === 'today' || config.extra === 'biggest') {
-      for (const s of all) { const t = totalsFor(s); if (t) journal.record(s.transcript, t); }
+    // Kept only for sessions whose settings ask for it.
+    for (const s of all) {
+      if (!['today', 'biggest'].includes(s.settings ? s.settings.extra : config.extra)) continue;
+      const t = totalsFor(s);
+      if (t) journal.record(s.transcript, t);
     }
     if (live) journal.tick(live.status !== 'idle' && live.status !== 'waiting');
     const session = control.hideUntil > Date.now() ? null : live;

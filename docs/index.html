@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Plum: Discord Rich Presence for Claude Code</title>
-<meta name="description" content="Show your Claude Code session live on Discord. Boss fights when tests fail, celebrations when they pass.">
+<title>Plum: Discord Rich Presence for Claude Code, Codex and OpenCode</title>
+<meta name="description" content="Show your Claude Code, Codex or OpenCode session live on Discord. Boss fights when tests fail, celebrations when they pass.">
 <meta property="og:title" content="Plum: your bugs are now boss fights on Discord">
-<meta property="og:description" content="Discord Rich Presence and statistics for Claude Code.">
+<meta property="og:description" content="Discord Rich Presence and statistics for Claude Code, Codex and OpenCode.">
 <meta property="og:image" content="https://simulates.github.io/plum/img/banner.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/plum.png">
@@ -46,15 +46,15 @@ a{color:#d59bea}
 <main>
 <img class="logo" src="img/plum.png" alt="Plum, a smiling plum with a screen for a face">
 <h1>Your bugs are now boss fights.</h1>
-<p class="sub">Plum shows your Claude Code session live on Discord: what you are doing, the model, tokens and lines.</p>
+<p class="sub">Plum shows your Claude Code, Codex or OpenCode session live on Discord: what you are doing, the model, tokens and lines.</p>
 <a class="cta" href="claude-cli://open?q=%2Fplugin%20install%20plum%20--marketplace%20simulates%2Fplum">Add to Claude Code</a>
 <p class="note">Opens Claude Code with the install command ready. Press Enter to run it.</p>
 <div class="cmd"><code id="c">claude plugin install plum --marketplace simulates/plum</code><button id="b" type="button">Copy</button></div>
 <p class="note">Or paste this into your terminal.</p>
 <ol class="steps">
-<li><b>Before you start</b>You need Claude Code, <a href="https://nodejs.org">Node.js</a> 18 or later, and the Discord desktop app on the same computer.</li>
-<li><b>Install</b>Use the button or the command above, then restart Claude Code.</li>
-<li><b>Say hello</b>Open Discord and send Claude a message. Nothing showing? Run <code>/plum:presence</code>.</li>
+<li><b>Before you start</b>You need Claude Code, Codex or OpenCode, <a href="https://nodejs.org">Node.js</a> 18 or later, and the Discord desktop app on the same computer.</li>
+<li><b>Install</b>Use the button or the command above for Claude Code. For Codex or OpenCode, follow the short steps on GitHub.</li>
+<li><b>Say hello</b>Open Discord and send your agent a message. Nothing showing? Check the doctor command on GitHub.</li>
 </ol>
 
 <h2>See it change as you work</h2>
@@ -66,12 +66,12 @@ a{color:#d59bea}
 
 <h2>Private by design</h2>
 <div class="two">
-<div><h3>People can see</h3><ul><li>What Claude is doing, and for how long</li><li>Model, tokens, lines and language</li><li>Streak, level and fun moments</li></ul></div>
+<div><h3>People can see</h3><ul><li>What the agent is doing, and for how long</li><li>Model, tokens, lines and language</li><li>Streak, level and fun moments</li></ul></div>
 <div><h3>Never shared</h3><ul><li>Prompts, replies and code</li><li>Commands, file names and errors</li><li>Accounts, keys and passwords</li></ul></div>
 </div>
 <p class="note">No server, no accounts, no tracking. This page has none either.</p>
 
-<footer><a href="https://github.com/simulates/plum">Source and settings on GitHub</a><br><br>An unofficial community plugin, not made or endorsed by Anthropic or Discord.</footer>
+<footer><a href="https://github.com/simulates/plum">Source and settings on GitHub</a><br><br>An unofficial community plugin, not made or endorsed by Anthropic, OpenAI, OpenCode or Discord.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);

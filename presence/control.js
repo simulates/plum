@@ -1,8 +1,16 @@
 'use strict';
-// node control.js <data dir> focus|hide <minutes, or off>
+// node control.js [data dir] focus|hide <minutes, or off>
 const fs = require('fs');
 const path = require('path');
-const [, , dir, action, amount = '60'] = process.argv;
+const { prepareDataDir } = require('./paths');
+const args = process.argv.slice(2);
+let dir, action, amount;
+if (args[0] === 'focus' || args[0] === 'hide') {
+  dir = prepareDataDir(process.env);
+  [action, amount = '60'] = args;
+} else {
+  [dir, action, amount = '60'] = args;
+}
 const minutes = amount === 'off' ? 0 : Number(amount);
 if (!dir || !['focus', 'hide'].includes(action) || !(minutes >= 0 && minutes <= 1440)) {
   console.log('Use focus or hide, then minutes from 1 to 1440, or off.');

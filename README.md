@@ -95,6 +95,7 @@ In OpenCode you can also pass options directly in `opencode.json` (or
 
 Available OpenCode options: `showProject`, `showStats`, `showContext`,
 `showFun`, `showStreak`, `showAddButton`, `extraStat`, `linkLabel`, `linkUrl`.
+These apply to OpenCode sessions only.
 
 **Remove:** in Claude Code run `claude plugin uninstall plum@plum`; in Codex run
 `codex plugin remove plum@plum`; in OpenCode remove the plugin entry from your

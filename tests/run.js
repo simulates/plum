@@ -285,6 +285,38 @@ const T = {
     if (old === undefined) delete process.env.PLUM_DATA_DIR; else process.env.PLUM_DATA_DIR = old;
     fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(proj, { recursive: true, force: true });
   },
+  'hook edge cases': async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plum-edge-'));
+    const hook = require('../presence/hook');
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f)));
+    const env = { PLUM_DATA_DIR: dir }, on = { ...env, CLAUDE_PLUGIN_OPTION_SHOW_PROJECT: 'true', CLAUDE_PROJECT_DIR: '/x/app' };
+    const send = (id, event, e, opts) => { hook.record({ session_id: id, cwd: '/x/other', ...event }, e, { daemon: false, ...opts }); return read(`sessions/${id}.json`); };
+    const prompt = { hook_event_name: 'UserPromptSubmit' };
+    // The project folder is shown, not whichever folder the session moved into.
+    assert.equal(send('a', prompt, on).project, 'app');
+    // Another agent does not take its folder from Claude Code's variables.
+    assert.equal(send('b', prompt, on, { agent: 'codex' }).project, 'other');
+    // Settings that are gone go back to the defaults.
+    assert.equal(send('a', prompt, env).project, ''); assert.equal(read('config.json').show.project, false);
+    // OpenCode's own options stay with OpenCode.
+    const own = send('c', prompt, env, { agent: 'opencode', pid: process.pid, options: { showProject: true, showStats: false, extraStat: 'value' } });
+    assert.equal(own.project, 'other'); assert.equal(own.settings.show.stats, false); assert.equal(own.settings.extra, 'value');
+    assert.equal(read('config.json').show.project, false); assert.equal(read('config.json').show.stats, true); assert.equal(read('config.json').extra, 'off');
+    assert.equal(send('d', prompt, env, { agent: 'codex' }).project, '');
+    assert.match(card({}, { tokens: 5000 }).state, /5\.0K/); assert.doesNotMatch(card({ settings: own.settings }, { tokens: 5000 }).state || '', /5\.0K/);
+    // Nothing follows a compaction the user asked for, so it ends as idle.
+    assert.equal(send('a', { hook_event_name: 'SessionStart', source: 'compact' }, env).status, 'idle');
+    assert.equal(send('d', { hook_event_name: 'PostCompact', trigger: 'manual' }, env, { agent: 'codex' }).status, 'idle');
+    assert.equal(send('d', { hook_event_name: 'PostCompact', trigger: 'auto' }, env, { agent: 'codex' }).status, 'think');
+    // A missing Node.js must not take down the program Plum runs inside.
+    let crash = null; const caught = (e) => { crash = e; };
+    process.once('uncaughtException', caught);
+    send('e', prompt, env, { agent: 'opencode', pid: process.pid, daemon: true, node: 'plum-no-such-program' });
+    await new Promise((r) => setTimeout(r, 300));
+    process.removeListener('uncaughtException', caught);
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.equal(crash, null);
+  },
 };
 (async () => {
   let bad = 0;

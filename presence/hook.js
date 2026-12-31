@@ -39,13 +39,14 @@ function toolStatus(name, input) {
 
 function statusFor(input) {
   switch (input.hook_event_name) {
-    case 'SessionStart': return input.source === 'compact' ? 'think' : 'idle';
+    case 'SessionStart': return 'idle';
     case 'UserPromptSubmit': return 'think';
     case 'PreToolUse': return toolStatus(input.tool_name, input.tool_input);
     case 'PostToolUse': return 'think';
     case 'PermissionRequest': return 'waiting';
     case 'PreCompact': return 'compact';
-    case 'PostCompact': return 'think';
+    // Nothing follows a compaction the user asked for.
+    case 'PostCompact': return input.trigger === 'manual' ? 'idle' : 'think';
     case 'Notification':
       return input.notification_type === 'permission_prompt' ? 'waiting' : null;
     case 'Stop': case 'StopFailure': case 'Interrupt': return 'idle';
@@ -127,10 +128,6 @@ function applyOptions(config, options) {
   return c;
 }
 
-function hasPluginOptions(env) {
-  return Object.keys(env).some((k) => k.startsWith('CLAUDE_PLUGIN_OPTION_'));
-}
-
 function detectAgent(env, input, opts) {
   if (opts && opts.agent) return opts.agent;
   if (env.PLUM_AGENT) return env.PLUM_AGENT;
@@ -167,22 +164,28 @@ function record(input, env = process.env, opts = {}) {
   if (!status) return;
 
   const saved = readJson(configFile);
+  const agent = detectAgent(env, input, opts);
   let config;
-  if (hasPluginOptions(env)) {
+  // Claude Code owns the shared settings. A setting it no longer passes is back
+  // to its default. Other agents only read what was saved.
+  if (agent === 'claude') {
     config = configFromEnv(env, app, clientId);
   } else {
     const base = saved ? { ...app, ...saved, clientId, show: { ...defaultConfig(app, clientId).show, ...(saved.show || {}) }, link: { ...defaultConfig(app, clientId).link, ...(saved.link || {}) } }
       : defaultConfig(app, clientId);
-    config = opts.options && typeof opts.options === 'object' ? applyOptions(base, opts.options) : base;
-    config = { ...app, ...config, clientId };
+    config = { ...base, ...app, clientId };
   }
   config.version = saved && version.newer(saved.version, version.own()) ? saved.version : version.own();
   if (JSON.stringify(saved) !== JSON.stringify(config)) writeAtomic(configFile, config);
 
   const prev = readJson(file);
   if (prev && prev.at > startedAt) return; // a newer event already landed
-  const agent = detectAgent(env, input, opts);
-  const root = input.cwd || env.CLAUDE_PROJECT_DIR || '';
+  // An agent's own options stay with its sessions, so turning something on in
+  // one never turns it on in another.
+  const own = opts.options && typeof opts.options === 'object' && Object.keys(opts.options).length ? applyOptions(config, opts.options) : null;
+  const { show } = own || config;
+  // Claude Code's cwd moves with the session, so prefer the project folder.
+  const root = (agent === 'claude' && env.CLAUDE_PROJECT_DIR) || input.cwd || '';
   const lang = languageFromInput(input.tool_name, input.tool_input) || (prev && prev.lang) || null;
   const rawModel = typeof input.model === 'string' ? input.model : input.model && input.model.id;
   writeAtomic(file, {
@@ -190,7 +193,7 @@ function record(input, env = process.env, opts = {}) {
     since: prev && prev.status === status ? prev.since || startedAt : startedAt,
     lang,
     window: opts.window || (!input.agent_id && input.context_window && input.context_window.context_window_size) || (prev && prev.window) || 0,
-    project: config.show && config.show.project ? path.basename(root) : '',
+    project: show.project ? path.basename(root) : '',
     transcript: input.transcript_path || opts.transcript || (prev && prev.transcript) || '',
     // Subagent events carry the subagent's model, so skip those.
     model: (!input.agent_id && rawModel) || (prev && prev.model) || '',
@@ -200,6 +203,7 @@ function record(input, env = process.env, opts = {}) {
     // Two events from the same parent means it is the agent itself.
     pidStable: opts.pid ? true : Boolean(prev && prev.pid === process.ppid),
     agent,
+    ...(own ? { settings: { show: own.show, extra: own.extra, link: own.link } } : {}),
     ...(agent === 'opencode' || opts.ownTranscript ? { ownTranscript: true } : {}),
   });
 
@@ -208,10 +212,12 @@ function record(input, env = process.env, opts = {}) {
   if (opts.daemon !== false && Date.now() - beat > 15000) {
     // Inside the OpenCode server (Bun), process.execPath is OpenCode itself.
     const node = opts.node || (process.versions.bun ? 'node' : process.execPath);
-    spawn(node, [path.join(__dirname, 'daemon.js'), dataDir], {
+    const child = spawn(node, [path.join(__dirname, 'daemon.js'), dataDir], {
       env: childEnv(env),
       detached: true, stdio: 'ignore', windowsHide: true, cwd: dataDir,
-    }).unref();
+    });
+    child.on('error', () => {}); // no Node.js: no card, but never a crash
+    child.unref();
   }
 }
 

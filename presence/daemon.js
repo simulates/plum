@@ -129,9 +129,11 @@ async function tick() {
     if (version.newer(config.version, VERSION)) return shutdown(); // updated: the next event starts the new one
     const control = readJson(path.join(dataDir, 'control.json')) || {};
     const { best: live, all } = currentSession();
-    // Kept only when chosen in settings, and for every open session.
-    if (config.extra === 'today' || config.extra === 'biggest') {
-      for (const s of all) { const t = totalsFor(s); if (t) journal.record(s.transcript, t); }
+    // Kept only for sessions whose settings ask for it.
+    for (const s of all) {
+      if (!['today', 'biggest'].includes(s.settings ? s.settings.extra : config.extra)) continue;
+      const t = totalsFor(s);
+      if (t) journal.record(s.transcript, t);
     }
     if (live) journal.tick(live.status !== 'idle' && live.status !== 'waiting');
     const session = control.hideUntil > Date.now() ? null : live;

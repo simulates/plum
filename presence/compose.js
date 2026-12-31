@@ -5,8 +5,10 @@ const TYPES = { playing: 0, listening: 2, watching: 3, competing: 5 };
 const FEATURES = ['needsme', 'boss', 'celebrate', 'rare', 'stats', 'extra', 'language', 'progress', 'moods', 'streak', 'focus', 'buttons']
   .map((name) => require(`./features/${name}`));
 
-function compose(ctx) {
-  const { session, config } = ctx;
+function compose(given) {
+  const { session } = given;
+  const config = { ...given.config, ...session.settings };
+  const ctx = { ...given, config };
   const states = config.states || {};
   const agent = session.agent && config.agents && config.agents[session.agent];
   const card = {

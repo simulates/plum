@@ -5,11 +5,13 @@ const fs = require('fs');
 const { commandGroup, isCommit } = require('./groups');
 const { price } = require('./prices');
 const { day } = require('./journal');
+const codex = require('./codex');
 const CHUNK = 4 << 20;
+const CODEX = new Set(['session_meta', 'turn_context', 'token_usage_record', 'event_msg', 'response_item', 'compacted', 'world_state', 'realtime_item']);
 
-const empty = () => ({ offset: 0, model: '', tokens: 0, added: 0, removed: 0, commands: 0, lastId: '', lastUsage: 0, context: 0, baseContext: 0,
+const empty = () => ({ offset: 0, model: '', tokens: 0, added: 0, removed: 0, commands: 0, lastId: '', lastUsage: 0, context: 0, baseContext: 0, window: 0,
   pending: {}, tasks: 0, done: {}, fails: 0, win: null, commitAt: 0, linesAt: 0,
-  cost: 0, saved: 0, unpriced: 0, lastPrice: null, day: '', dayTokens: 0 });
+  cost: 0, saved: 0, unpriced: 0, lastPrice: null, day: '', dayTokens: 0, usageTotal: null });
 
 function toolUse(t, c) {
   const input = c.input || {};
@@ -47,10 +49,81 @@ function addPrice(t, model, u, same) {
   add(t.lastPrice, 1);
 }
 
+function addPricePlain(t, model, u) {
+  const p = String(model || '').startsWith('<') ? { cost: 0, saved: 0 } : price(model, u);
+  if (p) { t.cost += p.cost; t.saved += p.saved; } else t.unpriced++;
+}
+
+// Compact events written by the OpenCode plugin. They hold numbers and kinds
+// only, so commands and file paths never need to be stored here.
+function addPlumLine(t, o) {
+  const at = Number.isFinite(o.at) ? o.at : 0;
+  switch (o.event) {
+    case 'use':
+      t.commands++;
+      if (o.kind === 'commit' || o.kind === 'test') t.pending[o.id] = o.kind;
+      break;
+    case 'result': {
+      const kind = t.pending[o.id];
+      if (!kind) break;
+      delete t.pending[o.id];
+      if (kind === 'commit') { if (!o.error) t.commitAt = at; break; }
+      if (o.error) t.fails++;
+      else { t.win = { at, rounds: t.fails }; t.fails = 0; }
+      break;
+    }
+    case 'lines': {
+      const before = Math.floor(t.added / 1000);
+      t.added += Math.max(0, o.added || 0);
+      t.removed += Math.max(0, o.removed || 0);
+      if (Math.floor(t.added / 1000) > before && at) t.linesAt = at;
+      break;
+    }
+    case 'tasks': {
+      const n = Math.max(0, o.tasks | 0);
+      t.tasks = n;
+      t.done = {};
+      for (let i = 0; i < Math.min(n, o.done | 0); i++) t.done[i] = 1;
+      break;
+    }
+    case 'usage': {
+      const cur = {
+        input: Math.max(0, o.input || 0),
+        output: Math.max(0, (o.output || 0) + (o.reasoning || 0)),
+        read: Math.max(0, o.read || 0),
+        write: Math.max(0, o.write || 0),
+      };
+      const prev = t.usageTotal || { input: 0, output: 0, read: 0, write: 0 };
+      const reset = cur.input < prev.input || cur.output < prev.output || cur.read < prev.read || cur.write < prev.write;
+      const base = reset ? { input: 0, output: 0, read: 0, write: 0 } : prev;
+      const d = { input: cur.input - base.input, output: cur.output - base.output, read: cur.read - base.read, write: cur.write - base.write };
+      t.usageTotal = cur;
+      if (o.model) t.model = o.model;
+      if (o.window) t.window = o.window;
+      const context = d.input + d.read + d.write;
+      if (context > 0) t.context = context;
+      const n = d.input + d.write + d.output;
+      if (n <= 0) break;
+      addPricePlain(t, t.model, { input_tokens: d.input, output_tokens: d.output, cache_read_input_tokens: d.read, cache_creation_input_tokens: d.write });
+      if (at) {
+        const today = day(new Date(at));
+        if (today > t.day) { t.day = today; t.dayTokens = 0; }
+        if (today === t.day) t.dayTokens += n;
+      }
+      t.tokens += n;
+      break;
+    }
+    default:
+  }
+}
+
 function addLine(t, line) {
   let o;
   try { o = JSON.parse(line); } catch { return; }
-  if (!o || o.isSidechain) return;
+  if (!o) return;
+  if (CODEX.has(o.type)) { codex.addLine(t, o); return; }
+  if (o.type === 'plum') { addPlumLine(t, o); return; }
+  if (o.isSidechain) return;
   const m = o.message;
   const at = Date.parse(o.timestamp) || 0;
   if (o.type === 'assistant' && m) {
@@ -123,6 +196,7 @@ function update(t, file) {
 }
 
 const BRANDS = { deepseek: 'DeepSeek', gpt: 'GPT', glm: 'GLM', qwen: 'Qwen', kimi: 'Kimi', gemini: 'Gemini', gemma: 'Gemma', llama: 'Llama', mistral: 'Mistral', devstral: 'Devstral', codestral: 'Codestral', grok: 'Grok', minimax: 'MiniMax' };
+const VARIANTS = { flash: 'Flash', pro: 'Pro', mini: 'Mini', max: 'Max', lite: 'Lite', turbo: 'Turbo', air: 'Air', coder: 'Coder', chat: 'Chat', reasoner: 'Reasoner', thinking: 'Thinking' };
 function modelName(id) {
   const s = String(id || '');
   if (!s || s.startsWith('<')) return '';
@@ -131,10 +205,22 @@ function modelName(id) {
   if (m) return `${cap(m[1])} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
   m = /claude-(\d+)(?:-(\d{1,2}))?-([a-z]+)/.exec(s);
   if (m) return `${cap(m[3])} ${m[1]}${m[2] ? `.${m[2]}` : ''}`;
-  // Other IDs can hold private deployment names, so show only a known family
-  // and its version number, never the rest.
-  m = new RegExp(`(?:^|[/.])(${Object.keys(BRANDS).join('|')})(?:[-_]?v?(\\d{1,2}(?:\\.\\d{1,2})?))?(?![a-z0-9])`, 'i').exec(s);
-  return m ? `${BRANDS[m[1].toLowerCase()]}${m[2] ? ` ${m[2]}` : ''}` : 'Custom model';
+  // Other IDs can hold private deployment names, so show only a known family,
+  // its version number and a known public tier word. Prefer a versioned match.
+  const re = new RegExp(`(?:^|[/.])(${Object.keys(BRANDS).join('|')})(?:[-_]?v?(\\d{1,2}(?:\\.\\d{1,2})?))?(?![a-z0-9])`, 'gi');
+  let best = null, suffix = '';
+  while ((m = re.exec(s))) {
+    if (!best || m[2]) {
+      best = m;
+      suffix = '';
+      if (m[2]) {
+        const v = /^[-_ ]([a-z]+)(?![a-z0-9])/i.exec(s.slice(re.lastIndex));
+        if (v && Object.hasOwn(VARIANTS, v[1].toLowerCase())) suffix = ` ${VARIANTS[v[1].toLowerCase()]}`;
+      }
+    }
+    if (best && best[2]) break;
+  }
+  return best ? `${BRANDS[best[1].toLowerCase()]}${best[2] ? ` ${best[2]}` : ''}${suffix}` : 'Custom model';
 }
 
 function short(n) {

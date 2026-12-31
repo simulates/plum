@@ -1,8 +1,8 @@
 {
   "name": "plum",
   "displayName": "Plum",
-  "version": "1.8.0",
-  "description": "Discord Rich Presence and statistics for Claude Code. Unofficial.",
+  "version": "1.9.1",
+  "description": "Discord Rich Presence and statistics for Claude Code, Codex and OpenCode. Unofficial.",
   "author": {
     "name": "simulates",
     "url": "https://github.com/simulates"
@@ -23,7 +23,7 @@
     "show_context": {
       "type": "boolean",
       "title": "Show context meter",
-      "description": "Show how full Claude's context is.",
+      "description": "Show how full the agent's context is.",
       "default": false
     },
     "extra_stat": {

@@ -3,6 +3,11 @@
   "addUrl": "https://simulates.github.io/plum/",
   "addLabel": "Get Plum",
   "hoverText": "Using Claude Code",
+  "agents": {
+    "claude": { "hover": "Using Claude Code", "needsme": "Claude is waiting for me" },
+    "codex": { "hover": "Using Codex", "needsme": "Codex is waiting for me" },
+    "opencode": { "hover": "Using OpenCode", "needsme": "OpenCode is waiting for me" }
+  },
   "states": {
     "think": {
       "type": "playing",

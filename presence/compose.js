@@ -8,10 +8,11 @@ const FEATURES = ['needsme', 'boss', 'celebrate', 'rare', 'stats', 'extra', 'lan
 function compose(ctx) {
   const { session, config } = ctx;
   const states = config.states || {};
+  const agent = session.agent && config.agents && config.agents[session.agent];
   const card = {
     look: states[session.status] || states.tool || {},
     use(name) { if (states[name]) this.look = states[name]; return Boolean(states[name]); },
-    text: '', suffix: [], line: [], hover: [config.hoverText].filter(Boolean),
+    text: '', suffix: [], line: [], hover: [(agent && agent.hover) || config.hoverText].filter(Boolean),
     badge: null, buttons: [], timestamps: { start: session.start }, special: false,
   };
   const show = { stats: true, fun: true, streak: true, addButton: true, context: false, ...config.show };

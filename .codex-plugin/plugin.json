@@ -1,0 +1,31 @@
+{
+  "name": "plum",
+  "displayName": "Plum",
+  "version": "1.9.1",
+  "description": "Discord Rich Presence and statistics for Claude Code, Codex and OpenCode. Unofficial.",
+  "author": {
+    "name": "simulates",
+    "url": "https://github.com/simulates"
+  },
+  "homepage": "https://simulates.github.io/plum/",
+  "repository": "https://github.com/simulates/plum",
+  "license": "MIT",
+  "keywords": [
+    "discord",
+    "rich-presence",
+    "discord-rpc",
+    "status",
+    "statistics",
+    "themes"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/codex.json",
+  "interface": {
+    "displayName": "Plum",
+    "shortDescription": "Discord Rich Presence and statistics for coding sessions.",
+    "longDescription": "Shows what your coding agent is doing on Discord, with boss fights, celebrations, a streak and optional estimated API value. Unofficial, no server and no dependencies.",
+    "developerName": "simulates",
+    "category": "Productivity",
+    "websiteURL": "https://simulates.github.io/plum/"
+  }
+}
